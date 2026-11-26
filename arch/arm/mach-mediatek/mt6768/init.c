@@ -12,6 +12,7 @@
 #include <lmb.h>
 #include <mapmem.h>
 #include <ram.h>
+#include <video.h>
 #include <asm/arch/misc.h>
 #include <asm/armv8/mmu.h>
 #include <asm/sections.h>
@@ -263,6 +264,81 @@ phys_addr_t board_get_usable_ram_top(phys_size_t total_size)
 	return gd->ram_top;
 }
 
+static int mt6768_setup_simplefb(void *blob)
+{
+	struct video_uc_plat *plat;
+	struct video_priv *uc_priv;
+	struct fdt_memory mem;
+	struct udevice *dev;
+	const char *format;
+	u32 stride;
+	int chosen, node, ret;
+
+	if (!CONFIG_IS_ENABLED(VIDEO) || !video_is_active())
+		return 0;
+
+	ret = uclass_first_device_err(UCLASS_VIDEO, &dev);
+	if (ret)
+		return log_ret(ret);
+
+	uc_priv = dev_get_uclass_priv(dev);
+	plat = dev_get_uclass_plat(dev);
+
+	switch (uc_priv->bpix) {
+	case VIDEO_BPP16:
+		format = "r5g6b5";
+		break;
+	case VIDEO_BPP32:
+		format = "x8r8g8b8";
+		break;
+	default:
+		return log_ret(-EINVAL);
+	}
+
+	stride = uc_priv->xsize * VNBYTES(uc_priv->bpix);
+
+	chosen = fdt_find_or_add_subnode(blob, 0, "chosen");
+	if (chosen < 0)
+		return log_ret(chosen);
+
+	ret = fdt_setprop_u32(blob, chosen, "#address-cells", 2);
+	if (ret)
+		return log_ret(ret);
+
+	ret = fdt_setprop_u32(blob, chosen, "#size-cells", 2);
+	if (ret)
+		return log_ret(ret);
+
+	ret = fdt_setprop_empty(blob, chosen, "ranges");
+	if (ret)
+		return log_ret(ret);
+
+	node = fdt_node_offset_by_compatible(blob, chosen, "simple-framebuffer");
+	if (node >= 0 && fdt_parent_offset(blob, node) != chosen)
+		node = -FDT_ERR_NOTFOUND;
+
+	if (node < 0) {
+		node = fdt_add_subnode(blob, chosen, "framebuffer");
+		if (node < 0)
+			return log_ret(node);
+
+		ret = fdt_setprop_string(blob, node, "compatible", "simple-framebuffer");
+		if (ret)
+			return log_ret(ret);
+	}
+
+	ret = fdt_setup_simplefb_node(blob, node, plat->base, uc_priv->xsize,
+				      uc_priv->ysize, stride, format);
+	if (ret)
+		return log_ret(ret);
+
+	mem.start = plat->base;
+	mem.end = plat->base + ALIGN((u64)uc_priv->ysize * stride, SZ_4K) - 1;
+
+	return fdtdec_add_reserved_memory(blob, "framebuffer", &mem, NULL, 0,
+					  NULL, FDTDEC_RESERVED_MEMORY_NO_MAP);
+}
+
 int ft_system_setup(void *blob, struct bd_info *bd)
 {
 	u64 start[CONFIG_NR_DRAM_BANKS];
@@ -285,7 +361,11 @@ int ft_system_setup(void *blob, struct bd_info *bd)
 	if (ret)
 		return log_ret(ret);
 
-	return mt6768_reserve_memory(blob);
+	ret = mt6768_reserve_memory(blob);
+	if (ret)
+		return log_ret(ret);
+
+	return mt6768_setup_simplefb(blob);
 }
 
 void reset_cpu(void)
