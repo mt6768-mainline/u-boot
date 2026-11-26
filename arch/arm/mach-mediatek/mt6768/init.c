@@ -102,6 +102,28 @@ static int mt6768_parse_reserved(const void *prev)
 	return 0;
 }
 
+static bool mt6768_rsv_overlaps(const void *fdt, int reserved_memory,
+				phys_addr_t addr, phys_size_t size)
+{
+	phys_addr_t end = addr + size;
+	int node;
+
+	fdt_for_each_subnode(node, fdt, reserved_memory) {
+		fdt_size_t rsize;
+		fdt_addr_t raddr = fdtdec_get_addr_size_fixed(fdt, node, "reg",
+							      0, 2, 2, &rsize,
+							      false);
+
+		if (raddr == FDT_ADDR_T_NONE || !rsize)
+			continue;
+
+		if (addr < raddr + rsize && raddr < end)
+			return true;
+	}
+
+	return false;
+}
+
 static int mt6768_reserve_memory(void *fdt)
 {
 	int reserved_memory = fdt_path_offset(fdt, "/reserved-memory");
@@ -133,6 +155,16 @@ static int mt6768_reserve_memory(void *fdt)
 		return log_ret(-EINVAL);
 
 	for (int i = 0; i < mt6768_n_reserved; i++) {
+		if (mt6768_rsv_overlaps(fdt, reserved_memory,
+					mt6768_reserved_memory[i].addr,
+					mt6768_reserved_memory[i].size)) {
+			log_debug("skip overlapping reserved memory %s @ 0x%llx (0x%llx)\n",
+				  mt6768_reserved_memory[i].name,
+				  mt6768_reserved_memory[i].addr,
+				  mt6768_reserved_memory[i].size);
+			continue;
+		}
+
 		int node = fdt_add_subnode(fdt, reserved_memory, mt6768_reserved_memory[i].name);
 		if (node == -FDT_ERR_EXISTS)
 			continue;
