@@ -36,7 +36,7 @@ int misc_init_r(void)
 		return 0;
 
 	/* alloc free memory for the decompressed kernel image */
-	ret = lmb_alloc_mem(LMB_MEM_ALLOC_MAX, SZ_2M, &addr, SZ_64M, LMB_NONE);
+	ret = lmb_alloc_mem(LMB_MEM_ALLOC_ANY, SZ_2M, &addr, SZ_64M, LMB_NONE);
 	if (ret)
 		return log_ret(ret);
 
