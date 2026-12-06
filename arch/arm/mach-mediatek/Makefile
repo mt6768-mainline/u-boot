@@ -2,6 +2,7 @@
 
 obj-$(CONFIG_ARM64) += armv8-mem-map.o
 obj-y	+= cpu.o
+obj-$(CONFIG_MTK_PRELOADER_MEMORY) += memory.o preloader.o
 obj-$(CONFIG_MTK_TZ_MOVABLE)	+= tzcfg.o
 obj-$(CONFIG_XPL_BUILD)	+= spl.o
 obj-$(CONFIG_$(PHASE_)MTK_FIRMWARE_AB) += spl_ab.o mtk_ab.o
