@@ -587,6 +587,16 @@ config VIDEO_LCD_ILITEK_ILI9806E
 	  the Ilitek ILI9806E controller. Currently only the DBI panel
 	  is implemented.
 
+config VIDEO_LCD_PANEL_ILI9883A
+	bool "Ilitek ILI9883A MIPI-DSI panel"
+	depends on PANEL
+	depends on VIDEO_MIPI_DSI
+	depends on DM_GPIO
+	depends on DM_REGULATOR
+	help
+	  Say Y here if you want to enable support for the Ilitek ILI9883A
+	  720x1600 MIPI-DSI panel.
+
 config VIDEO_LCD_MOT
 	bool "Atrix 4G and Droid X2 540x960 DSI video mode panel"
 	depends on PANEL && BACKLIGHT
